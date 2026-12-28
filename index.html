@@ -2644,27 +2644,39 @@ function furnish(){
 // STARTUP
 const files={};
 async function start(){
- let loaded=0;
+ let loaded=0,bytes=[0,0,0,0,0],total=11404013,lastProgress=-1;
  const message=label=>{$('#loadingWord').textContent=label;$('#progress').value=loaded};
- message('正在读取场景　0 / 5');
+ const update=()=>{
+ let n=bytes.reduce((a,b)=>a+b,0),progress=Math.min(100,Math.floor(n*100/total));
+ if(lastProgress===progress)return;lastProgress=progress;
+ $('#progress').value=progress*.05;
+ $('#loadingWord').textContent='读取场景　'+progress+'%　·　'+(n/1e6).toFixed(1)+' / '+(total/1e6).toFixed(1)+' MB'};
+ update();
  async function fetchBundle(k){
  let err;
  for(let j=0;j<3;j++){
- let signal=new AbortController(),timer=setTimeout(()=>signal.abort(),32000);
  try{
- let response=await fetch('mats-v5-'+k+'.json'+(j?'?repeat='+j:''),{signal:signal.signal});
+ let response=await fetch('mats-v5-'+k+'.json'+(j?'?repeat='+j:''));
  if(!response.ok)throw Error('HTTP '+response.status);
- let data=await response.json();
+ let data;
+ if(response.body&&response.body.getReader){
+ let reader=response.body.getReader(),parts=[],decoder=new TextDecoder();bytes[k]=0;
+ for(;;){let {done,value}=await reader.read();if(done)break;
+ bytes[k]+=value.byteLength;parts.push(decoder.decode(value,{stream:true}));update()}
+ parts.push(decoder.decode());data=JSON.parse(parts.join(''))
+ }else{data=await response.json();bytes[k]=[2439301, 2322938, 2259511, 2184624, 2197639][k];update()}
  for(let name of Object.keys(data)){
  if(name==='pinch')palmData[0]=data[name];
  else if(name==='power')palmData[1]=data[name];
  else files[name]=data[name]}
- loaded++;message('正在读取场景　'+loaded+' / 5');return
- }catch(e){err=e}finally{clearTimeout(timer)}
+ loaded++;return
+ }catch(e){err=e}
  }
  throw Error('场景 '+(k+1)+' 加载中断，请刷新重试。'+err.message)
  }
- await Promise.all([0,1,2,3,4].map(fetchBundle));
+ let nextPack=0;
+ async function loadNext(){while(nextPack<5)await fetchBundle(nextPack++)}
+ await Promise.all([loadNext(),loadNext()]);
  if(!palmData[0]||!palmData[1]||Object.keys(files).length!==13)throw Error('场景素材不全');
  message('正在准备草屋与厨具…');
  await Promise.all(Object.entries(files).map(async ([k,url])=>{let i=new Image();i.src=url;await i.decode();im[k]=i}));
