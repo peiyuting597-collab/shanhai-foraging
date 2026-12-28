@@ -269,6 +269,8 @@ void main(){
  pane*=smoothstep(.015,.12,abs(ray.y-1.88))*smoothstep(.01,.11,abs(abs(ray.x)-2.92));
  vec3 light=vec3(.32,.3,.28)+warm+daylight*(vec3(.41,.49,.52)*(.77+.24*n.z)+vec3(.97,.78,.49)*pane);
  c*=light*ao*(.82+.18*n.y+.12*n.x-.12*n.z);
+ if(mat==47)c=mix(c,col,.42)*(.95+.05*noise(wp.xz*580.));
+ if(mat==43||mat==44)c=mix(c,col,.126);
  if(mat==35||mat==38||mat==44||mat==43||mat==46){
  float gloss=pow(max(0.,dot(n,normalize(vec3(-.35,.84,.35)-d))),36.);
  c+=vec3(1.,.9,.72)*(.39*gloss+.14*pow(1.-min(1.,abs(dot(n,d))),3.))*(mat==43?.22:mat==44?.57:1.);
@@ -2001,14 +2003,18 @@ function utensil(type,p,h){
  let v=unit(sub(h,p)),e=plus(h,v,.076),a=atan2(-v[2],v[0]);
  if(type==='筷子'){
  for(let s of [-1,1]){
- let shift=[-v[2]*s,0,v[0]*s];
- pole(plus(p,shift,.014),plus(e,shift,.024),.0046,0x8b4925,31,.009);
- pole(plus(e,shift,.024),plus(plus(e,shift,.024),v,-.032),.0094,0x3c261a,35)}
+ let shift=mult(unit([-v[2],0,v[0]]),s);
+ if(room.mode==='rack'&&p[1]>1.15)shift=[.12*s,.92*s,.36*s];
+ let tip=plus(p,shift,.013),top=plus(e,shift,.018),band=plus(top,v,-.045);
+ pole(tip,top,.0053,0xffd57e,47,.0076);
+ pole(band,plus(band,v,.006),.0079,0xb44e26,35);
+ pole(plus(band,v,-.007),plus(band,v,-.004),.0079,0x8c4124,35);
+ pole(top,plus(top,v,-.032),.0094,0x3c261a,35)}
  }else{
  let spoon=type==='汤勺',ladle=type==='汤瓢';
- pole(plus(p,v,.023),e,spoon?.01:.016,spoon?0xc7965e:0x935b34,31,spoon?.014:.021);
+ pole(plus(p,v,.023),e,spoon?.01:.016,spoon?0xecd494:0xca8a49,47,spoon?.014:.021);
  if(ladle)bowl(...p,.075,.052,0x986031);
- else if(spoon){ball(...p,.062,.013,.039,0xd2a15e,31,a);ball(p[0],p[1]+.005,p[2],.051,.009,.03,0xa56a39,31,a)}
+ else if(spoon){ball(...p,.062,.013,.039,0xffdf96,47,a);ball(p[0],p[1]+.005,p[2],.051,.009,.03,0xd09556,47,a)}
  else{
  let u=unit([-v[2],0,v[0]]),t=plus(p,v,-.092),f=plus(p,v,.087);
  quad(plus(t,u,-.078),plus(t,u,.078),plus(f,u,.037),plus(f,u,-.037),31,rgb(0xbf8751));
@@ -2203,7 +2209,11 @@ function rackDisplay(){
  bowl(...p,R,R*.72,0xb0824d);grip=plus(p,[R,.057,-.03])
  }else if(k==='铁锅'){
  bowl(...p,.213,.093,iron);grip=plus(p,[.321,.097,-.119]);pole(plus(p,[.18,.075,-.068]),plus(grip,[.058,.025,-.023]),.021,walnut)
- }else utensil(k,p,grip);
+ }else{
+ let t=T-(r.pickT??T-1),s=sm(0,.38,t),lift=.011*sin(T*2.35)-.17*(1-s);
+ p=[2.655+.012*sin(T*1.35),1.33+lift+.046*sin(T*1.41),2.16];
+ grip=[2.941,1.353+lift,2.033];
+ utensil(k,p,grip)}
  room.ut=k;fingers(grip)
 }
 
@@ -2427,7 +2437,7 @@ function roomControls(action){
  if(r.act)return;
  if(action==='close'){r.menu=false;$('#lodgeMenu').hidden=true;return}
  if(action==='pickTool'){r.mode='rack';r.menu=false;$('#lodgeMenu').hidden=true;return}
- if(action.startsWith('ut:')){r.picked=action.slice(3);r.mode='rack';kitchenSound('table');return}
+ if(action.startsWith('ut:')){r.picked=action.slice(3);r.pickT=T;r.mode='rack';kitchenSound('table');return}
  if(r.menu){if(action==='leave'){roomControls('close');leaveRoom();return}return menuClick(action)}
  if(action==='rack'){r.mode='rack';r.picked='筷子';sound('log',.32);return}
  if(action==='leave'){leaveRoom();return}
